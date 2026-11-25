@@ -274,7 +274,7 @@ export default function GuidePage() {
             </>,
             <>
               <B>Salary</B> (cuối Settings): màn lương, mở bằng Face ID. Lần đầu trên một thiết bị thì bấm Set up
-              Face ID.
+              Face ID. Quên nhập tháng cũ thì chọn <B>add month</B> ở khung All entries (lùi tối đa 24 tháng).
             </>,
             <>Nhắc nhở: thông báo lúc 22:00 nếu đã hai ngày không ghi gì. Cần cài app ra màn hình chính.</>,
             <>

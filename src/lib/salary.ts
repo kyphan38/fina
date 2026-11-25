@@ -59,6 +59,18 @@ export function monthOf(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/**
+ * The last `count` months up to `current` with no record yet, newest first.
+ * These are the months that can still be added.
+ */
+export function openMonths(rows: Salary[], current: string, count = 24): string[] {
+  const taken = new Set(rows.map((r) => r.month));
+  const [y, m] = current.split('-').map(Number);
+  return Array.from({ length: count }, (_, i) => monthOf(new Date(y, m - 1 - i, 1))).filter(
+    (month) => !taken.has(month),
+  );
+}
+
 /** Totals per year, newest year first. The year comes from the month id. */
 export function byYear(rows: Salary[]): { year: string; totalVnd: number; months: number }[] {
   const map = new Map<string, { totalVnd: number; months: number }>();

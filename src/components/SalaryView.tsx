@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import AmountSheet from '@/components/AmountSheet';
 import SalaryGate from '@/components/SalaryGate';
+import WordSelect from '@/components/WordSelect';
 import { useAuth } from '@/contexts/AuthContext';
 import { clockStore } from '@/lib/clock';
 // cycleLabel only turns 'YYYY-MM' into a month name, so it can be shared.
@@ -14,6 +15,7 @@ import {
   average,
   byYear,
   monthOf,
+  openMonths,
   removeSalary,
   setSalary,
   watchSalaries,
@@ -113,17 +115,30 @@ export default function SalaryView() {
         </Block>
       )}
 
-      <Block title="All entries">
+      <Block
+        title="All entries"
+        action={
+          <WordSelect value="" onChange={(e) => setEditing(e.target.value)} aria-label="Add month">
+            <option value="" disabled>
+              add month
+            </option>
+            {openMonths(rows, currentMonth).map((id) => (
+              <option key={id} value={id}>
+                {shortMonth(id)}
+              </option>
+            ))}
+          </WordSelect>
+        }
+      >
         {rows.length === 0 ? (
           <p className="text-xs text-muted">Nothing recorded yet.</p>
         ) : (
           <ul className="flex flex-col gap-1.5 text-xs">
             {rows.map((r) => {
-              const { month, year } = monthLabel(r.month);
               return (
                 <li key={r.month} className="flex items-baseline gap-2.5 border-t border-line pt-1.5">
                   <span className="w-20 shrink-0 text-muted">
-                    {month.slice(0, 3)} {year}
+                    {shortMonth(r.month)}
                   </span>
                   <span className="font-medium">{formatVnd(r.amountVnd)}</span>
                   <span className="ml-auto flex shrink-0 gap-3">
@@ -151,7 +166,7 @@ export default function SalaryView() {
 
       {editing && (
         <AmountSheet
-          title={`Salary for ${monthLabel(editing).month}`}
+          title={`Salary for ${shortMonth(editing)}`}
           confirmLabel="Save"
           onCancel={() => setEditing(null)}
           onConfirm={async (amountVnd, note) => {
@@ -204,12 +219,27 @@ function Chart({ rows }: { rows: Salary[] }) {
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+/** 'Sep 2026' */
+function shortMonth(id: string): string {
+  const { month, year } = monthLabel(id);
+  return `${month.slice(0, 3)} ${year}`;
+}
+
+function Block({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="mt-5 rounded-[10px] border border-line bg-surface px-4 py-3">
-      <h2 className="mb-2.5 text-[13px] font-medium text-muted">
-        {title}
-      </h2>
+      <div className="mb-2.5 flex items-center justify-between">
+        <h2 className="text-[13px] font-medium text-muted">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );

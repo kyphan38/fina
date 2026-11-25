@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { average, byYear, monthOf } from '@/lib/salary';
+import { average, byYear, monthOf, openMonths } from '@/lib/salary';
 import type { Salary } from '@/types/fina';
 
 const row = (month: string, amountVnd: number): Salary => ({
@@ -45,4 +45,14 @@ test('monthOf - uses the calendar month, NOT the cycle that turns on the 25th', 
   assert.equal(monthOf(new Date('2026-09-01T00:00:00')), '2026-09');
   assert.equal(monthOf(new Date('2026-12-31T12:00:00')), '2026-12');
   assert.equal(monthOf(new Date('2026-01-05T12:00:00')), '2026-01');
+});
+
+test('openMonths - skipped months can be added, recorded ones are left out', () => {
+  const out = openMonths([row('2026-08', 1), row('2026-07', 1)], '2026-11', 6);
+  assert.deepEqual(out, ['2026-11', '2026-10', '2026-09', '2026-06']);
+});
+
+test('openMonths - crosses the year and stops after count months', () => {
+  assert.deepEqual(openMonths([], '2027-02', 4), ['2027-02', '2027-01', '2026-12', '2026-11']);
+  assert.equal(openMonths([], '2026-11').length, 24);
 });
