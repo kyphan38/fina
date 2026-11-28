@@ -14,6 +14,7 @@ const SECTIONS = [
   { id: 'debt', title: 'People: mượn, ứng, chi hộ' },
   { id: 'widget', title: 'Widget' },
   { id: 'settings', title: 'Settings, bucket và sao lưu' },
+  { id: 'shortcuts', title: 'Phím tắt' },
 ] as const;
 
 export default function GuidePage() {
@@ -282,6 +283,22 @@ export default function GuidePage() {
               bạn; app nhắc nếu đã hơn 35 ngày chưa export. Restore chỉ thêm những gì còn thiếu, không ghi đè,
               không xoá.
             </>,
+          ]}
+        />
+      </Section>
+
+      <Section id="shortcuts">
+        <P>Dùng bàn phím thật. Trên Windows, Ctrl thay cho ⌘.</P>
+        <Rows
+          rows={[
+            ['← → ↑ ↓', 'Log: chọn bucket.'],
+            ['0-9 . ,', 'Log và các bảng nhập tiền: gõ số tiền.'],
+            ['+ -', 'Log và bảng cover: cộng trừ trong số tiền.'],
+            ['Backspace', 'Xoá một ký tự của số tiền.'],
+            ['f', 'Log: đổi OUT / IN.'],
+            ['Enter', 'Lưu số tiền. Ở ô "+ person": thêm người.'],
+            ['Esc', 'Log: xoá số đang gõ. Bảng đang mở: đóng bảng. Mô tả bucket: huỷ sửa.'],
+            ['⌘Enter', 'Lưu Notes (Summary) và mô tả bucket.'],
           ]}
         />
       </Section>
