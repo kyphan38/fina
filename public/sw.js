@@ -4,8 +4,8 @@
 // Two jobs, nothing more: receive push, and cache the app shell for speed.
 // ============================================================
 
-// v2: HTML moved to stale-while-revalidate, keyed by pathname.
-const CACHE_VERSION = 'fina-v2';
+// v3: redirects are no longer cached as pages.
+const CACHE_VERSION = 'fina-v3';
 
 // --- Cache -------------------------------------------------
 //
@@ -93,7 +93,8 @@ self.addEventListener('fetch', (event) => {
         const hit = await cache.match(key);
         const fresh = fetch(req)
           .then((res) => {
-            if (res.ok) event.waitUntil(store(cache, key, res.clone()));
+            // Only real pages: a redirect (for example to /login) must not replace a good copy.
+            if (res.ok && !res.redirected) event.waitUntil(store(cache, key, res.clone()));
             return res;
           })
           .catch(() => null);

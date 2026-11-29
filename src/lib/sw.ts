@@ -11,6 +11,8 @@
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+  // Dev serves changing files; a cache there only shows stale code.
+  if (process.env.NODE_ENV !== 'production') return null;
   try {
     return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   } catch {
