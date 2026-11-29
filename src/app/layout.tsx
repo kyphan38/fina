@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
+import { ErrorReporter } from "@/shared/errors/reportErrors";
 import { BG_DARK, BG_LIGHT, THEME_SCRIPT } from "@/lib/prefs";
 
 export const metadata: Metadata = {
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        <ErrorReporter app="fina" />
         <ServiceWorkerRegistrar />
         <AuthProvider>{children}</AuthProvider>
       </body>

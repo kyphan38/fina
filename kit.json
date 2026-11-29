@@ -2,6 +2,7 @@
   "modules": [
     "motion",
     "ai",
-    "pwa"
+    "pwa",
+    "errors"
   ]
 }
