@@ -1,6 +1,7 @@
 {
   "modules": [
     "motion",
-    "ai"
+    "ai",
+    "pwa"
   ]
 }
