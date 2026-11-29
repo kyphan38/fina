@@ -7,6 +7,8 @@
 //  - The cycle turns on the 25th.
 // ============================================================
 
+import type { HubFinaTxDoc } from '@/shared/contracts/hub-today';
+
 export const CYCLE_START_DAY = 25;
 export const TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const REMINDER_HOUR = 22;
@@ -116,8 +118,8 @@ export type TxSource = 'web' | 'import' | 'allocation' | 'opening' | 'move';
  */
 export type TxDirection = 'out' | 'in';
 
-/** Firestore: users/{uid}/transactions/{txId} */
-export interface Transaction {
+/** Firestore: users/{uid}/transactions/{txId} (also read by hub /api/today via HubFinaTxDoc) */
+export interface Transaction extends HubFinaTxDoc {
   id: string;
   occurredAt: number;
   /** '2026-09' - the main query field. */

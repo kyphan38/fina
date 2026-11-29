@@ -23,7 +23,7 @@ export default function PaydayButton({ uid, now }: { uid: string; now: number })
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className="ml-auto text-xs text-faint underline-offset-4 hover:text-ink hover:underline"
+        className="ml-auto text-xs text-faint hover:text-ink active:text-ink"
       >
         Paid today?
       </button>
