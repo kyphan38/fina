@@ -115,7 +115,7 @@
 html {
   /* Page never pans sideways (iOS PWA drags left/right when anything is a
      few px too wide). Scroll areas also set overflow-x-hidden: overflow-y-auto alone makes x auto. */
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-x: none;
   background: var(--bg);
   /* iOS: stop layout jumps when the keyboard opens */
@@ -125,12 +125,31 @@ html {
 body {
   overflow-x: clip;
   overscroll-behavior-x: none;
+  max-width: 100%;
   background: var(--bg);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   /* Every number in the app lines up in columns */
   font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Below 16px, iOS Safari zooms on focus and unlocks sideways pan. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Numpad and quick buttons: no iOS blue highlight on repeated taps */

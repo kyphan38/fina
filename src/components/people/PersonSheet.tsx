@@ -56,7 +56,7 @@ export default function PersonSheet({
       z={20}
       dim={30}
       locked={busy}
-      className="max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-surface px-4 pb-3 pt-3"
+      className="max-h-[85dvh] overflow-y-auto overflow-x-hidden overscroll-x-none rounded-t-2xl border-t border-line bg-surface px-4 pb-3 pt-3"
       header={
         <div className="flex items-baseline justify-between pb-2">
           <span className="text-xs font-semibold">{person.name}</span>
@@ -91,7 +91,7 @@ export default function PersonSheet({
             value={bucketId}
             onChange={(e) => setBucketId(e.target.value)}
             aria-label="Bucket"
-            className="rounded-md border border-line bg-surface-2 px-2 py-2 text-[13px]"
+            className="w-full min-w-0 max-w-full rounded-md border border-line bg-surface-2 px-2 py-2 text-[13px]"
           >
             <option value="">Pick a bucket</option>
             {targets.map((b) => (
