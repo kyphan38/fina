@@ -16,6 +16,7 @@ import { evalAmount, formatTyped, formatVnd, fromVnd, pressKey } from '@/lib/mon
 import { addTransaction, deleteTransaction } from '@/lib/transactions';
 import { useLogSuggestions } from '@/hooks/useLogSuggestions';
 import { useRecurringDue } from '@/hooks/useRecurringDue';
+import { undoEntry } from '@/lib/recurring';
 import { useCurrentCycle } from '@/hooks/useCurrentCycle';
 import RecurringDue from '@/components/RecurringDue';
 import SuggestRow from '@/components/SuggestRow';
@@ -69,7 +70,12 @@ export default function LogView() {
     setToast({ id: ++toastSeq.current, text, undoable });
   // A few seconds to take back a mistap. Only when the transaction does not
   // trigger a cover - removing it and leaving an orphan cover is worse.
-  const [undo, setUndo] = useState<{ tx: Transaction; kind: Bucket['kind'] } | null>(null);
+  const [undo, setUndo] = useState<{
+    tx: Transaction;
+    kind: Bucket['kind'];
+    /** The recurring item this entry marked done. */
+    recurringId: string | null;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [coverReq, setCoverReq] = useState<CoverRequest | null>(null);
   // Money refunded: you paid for a picnic and friends paid you back. Always
@@ -87,9 +93,7 @@ export default function LogView() {
 
   const { amounts: suggestions, notes: noteSuggestions, remember } = useLogSuggestions(uid, selectedId);
   const { now } = useCurrentCycle();
-  const { due: recurringDue, markDone } = useRecurringDue(uid, cycle, now);
-  // A recurring item put in the form by "log"; it is marked done once Save succeeds.
-  const [pendingRecurring, setPendingRecurring] = useState<string | null>(null);
+  const recurring = useRecurringDue(uid, cycle, now);
   // While the note field has focus, the same row offers notes instead of amounts.
   const [noteFocused, setNoteFocused] = useState(false);
 
@@ -146,13 +150,11 @@ export default function LogView() {
         true,
       );
       navigator.vibrate?.(10);
-      setUndo({
-        tx: {
-          id, occurredAt, cycle, bucketId: PEOPLE_BUCKET, personId: person.id, bank: personBank, amountVnd,
-          direction, note: trimmed || null, source: 'web', createdAt: occurredAt, updatedAt: occurredAt,
-        },
-        kind: 'budget',
-      });
+      const tx: Transaction = {
+        id, occurredAt, cycle, bucketId: PEOPLE_BUCKET, personId: person.id, bank: personBank, amountVnd,
+        direction, note: trimmed || null, source: 'web', createdAt: occurredAt, updatedAt: occurredAt,
+      };
+      setUndo({ tx, kind: 'budget', recurringId: recurring.settle(tx) });
       if (toastTimer.current) clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => {
         setToast(null);
@@ -230,7 +232,8 @@ export default function LogView() {
       );
       // A short tap on Android; iPhone ignores it.
       navigator.vibrate?.(10);
-      setUndo(overflowVnd > 0 ? null : { tx: saved, kind: selected.kind });
+      const recurringId = recurring.settle(saved);
+      setUndo(overflowVnd > 0 ? null : { tx: saved, kind: selected.kind, recurringId });
       if (toastTimer.current) clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => {
         setToast(null);
@@ -238,10 +241,6 @@ export default function LogView() {
       }, 6000);
 
       remember(saved);
-      if (pendingRecurring) {
-        markDone(pendingRecurring);
-        setPendingRecurring(null);
-      }
 
       // Keep the selected bucket - you often log several in a row.
       setBuf('');
@@ -268,6 +267,7 @@ export default function LogView() {
             createdAt: occurredAt,
             updatedAt: occurredAt,
           },
+          onDiscarded: recurringId ? () => recurring.unmarkDone(recurringId) : undefined,
         });
       }
     } catch {
@@ -360,15 +360,15 @@ export default function LogView() {
       </p>
 
       <RecurringDue
-        items={recurringDue}
+        items={recurring.due}
         onLog={(item) => {
           setSelectedId(item.bucketId);
           setBuf(fromVnd(item.amountVnd));
           setNote(item.name);
           setDirection('out');
-          setPendingRecurring(item.id);
+          recurring.fill(item.id);
         }}
-        onSkip={(item) => markDone(item.id)}
+        onSkip={(item) => recurring.skip(item.id)}
       />
 
       {/* Only this area scrolls. More buckets never push Save away. */}
@@ -470,7 +470,11 @@ export default function LogView() {
                 setUndo(null);
                 setToast(null);
                 if (toastTimer.current) clearTimeout(toastTimer.current);
-                await deleteTransaction(uid!, target.tx, target.kind);
+                await undoEntry(
+                  () => deleteTransaction(uid!, target.tx, target.kind),
+                  target.recurringId,
+                  recurring.unmarkDone,
+                );
               }
             : null
         }

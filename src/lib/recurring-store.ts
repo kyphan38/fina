@@ -1,8 +1,9 @@
 // F2: recurring entries in users/{uid}/meta/recurring (meta is owner-only in
 // firestore.rules). "log" only fills Log's form; the normal Save writes the
 // entry (so covers and Undo still work), then markRecurringDone records it.
+// Taking that entry back calls unmarkRecurringDone.
 
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { deleteField, doc, onSnapshot, setDoc } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase-client';
 import { parseRecurring, type RecurringDoc, type RecurringItem } from '@/lib/recurring';
@@ -22,4 +23,9 @@ export async function saveRecurringItems(uid: string, items: RecurringItem[]): P
 /** Logged or skipped: it does not show again until the next cycle. */
 export async function markRecurringDone(uid: string, id: string, cycle: CycleId): Promise<void> {
   await setDoc(recurringRef(uid), { done: { [id]: cycle } }, { merge: true });
+}
+
+/** Its entry was taken back: it is due again. */
+export async function unmarkRecurringDone(uid: string, id: string): Promise<void> {
+  await setDoc(recurringRef(uid), { done: { [id]: deleteField() } }, { merge: true });
 }

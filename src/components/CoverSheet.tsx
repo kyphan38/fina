@@ -20,6 +20,8 @@ export interface CoverRequest {
    * Absent for a batch (MoMo import): one entry of many is not "the" entry,
    * so the way out is to leave it over instead. */
   tx?: Transaction;
+  /** Runs after Discard has deleted the entry. */
+  onDiscarded?: () => void;
 }
 
 /**
@@ -117,6 +119,7 @@ export default function CoverSheet({
               setBusy(true);
               try {
                 if (request.tx) await deleteTransaction(uid, request.tx, request.toBucket.kind);
+                request.onDiscarded?.();
                 onDone();
               } catch (err) {
                 setError(`Could not delete (${(err as { code?: string })?.code ?? 'unknown'}).`);

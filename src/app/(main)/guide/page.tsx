@@ -134,6 +134,11 @@ export default function GuidePage() {
             <>
               <B>log</B> điền sẵn bucket, số tiền và note. Bạn bấm Save như bình thường (vẫn có cover và Undo).
             </>,
+            <>
+              Khoản chỉ ẩn khi Save giữ đúng bucket, số tiền và OUT. Nếu số tiền kỳ này khác, Save xong bấm{' '}
+              <B>skip</B>.
+            </>,
+            <>Undo, hoặc xoá giao dịch ngay ở hộp cover, thì khoản hiện lại.</>,
             <><B>skip</B> ẩn khoản đó đến chu kỳ sau, không ghi gì.</>,
             <>App không bao giờ tự ghi.</>,
           ]}
