@@ -147,8 +147,12 @@ export function useImportDraft() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ images }),
       });
+      if (!res.ok) {
+        // A gateway timeout sends an HTML page, not JSON: show our own line then.
+        const failed = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(failed?.error ?? 'Could not read the screenshots.');
+      }
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error ?? 'Could not read the screenshots.');
       await addImages(body.images as RawRow[][]);
       void clearImportReading(uid);
     } catch (err) {
