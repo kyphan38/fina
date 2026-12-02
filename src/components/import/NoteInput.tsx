@@ -12,15 +12,23 @@ export default function NoteInput({ value, onCommit }: { value: string; onCommit
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<(() => void) | null>(null);
 
   const commit = (next: string) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    pending.current = null;
     if (next !== value) onCommit(next);
   };
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
+  // A note still waiting for its timer is written when the row goes away or the page hides.
+  useEffect(() => {
+    const flush = () => pending.current?.();
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
   }, []);
 
   return (
@@ -35,6 +43,7 @@ export default function NoteInput({ value, onCommit }: { value: string; onCommit
         setText(next);
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => commit(next), 500);
+        pending.current = () => commit(next);
       }}
       onBlur={() => {
         setEditing(false);

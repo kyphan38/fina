@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
 
+import { adminDb } from '@/lib/firebase-admin';
 import { logAiCost } from '@/lib/ai-cost-log';
 import { getSessionUser } from '@/lib/server-auth';
 import { QUOTA_MESSAGE, isQuotaStatus } from '@/lib/ai-quota';
@@ -13,6 +14,9 @@ const MAX_IMAGES = 5;
 /** Client-shrunk images are ~150-300 KB. 3 MB of base64 is plenty. */
 const MAX_IMAGE_CHARS = 3_000_000;
 const MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** Five images in parallel can pass the 30 s default; the read mark lives a bit longer. */
+export const maxDuration = 60;
+const READING_TTL_MS = 90_000;
 
 /** The model only copies the text on the image. Sorting and dedup happen on the client. */
 const PROMPT = `This is a screenshot of the transaction history in MoMo, a Vietnamese e-wallet.
@@ -124,14 +128,45 @@ export async function POST(req: NextRequest) {
     return fail('Too many requests. Try again in a few minutes.', 429);
   }
 
+  // The result is also written to meta/importReading, so a phone that leaves
+  // the page while reading finds the rows when it comes back (and does not pay twice).
+  const ref = adminDb.doc(`users/${user.uid}/meta/importReading`);
+  const runId = crypto.randomUUID();
+  const now = Date.now();
+  const claimed = await adminDb.runTransaction(async (tx) => {
+    const cur = (await tx.get(ref)).data() as { status?: string; expiresAt?: number } | undefined;
+    if (cur?.status === 'pending' && (cur.expiresAt ?? 0) > now) return false;
+    tx.set(ref, { status: 'pending', runId, startedAt: now, expiresAt: now + READING_TTL_MS, updatedAt: now });
+    return true;
+  });
+  if (!claimed) return fail('Still reading the last screenshots.', 409);
+  const finish = (data: Record<string, unknown>) =>
+    adminDb.runTransaction(async (tx) => {
+      const cur = (await tx.get(ref)).data() as { runId?: string } | undefined;
+      if (cur?.runId === runId) tx.set(ref, { ...data, runId, updatedAt: Date.now() });
+    });
+
+  const work = (async () => {
+    try {
+      // One call per image, in parallel: one call for all 5 images makes the
+      // model mix rows across images, and the client loses track of them.
+      const perImage = await Promise.all(images.map((img) => readImage(key, img)));
+      // Firestore has no nested arrays: one map entry per image.
+      await finish({ status: 'done', images: Object.fromEntries(perImage.map((rows, i) => [String(i), rows])), count: perImage.length });
+      return NextResponse.json({ images: perImage, runId });
+    } catch (err) {
+      console.error('[momo-import] model call failed:', (err as Error).message);
+      const quota = isQuotaStatus((err as Error).message);
+      await finish({ status: 'error' }).catch(() => {});
+      if (quota) return fail(QUOTA_MESSAGE, 402);
+      return fail('Could not read the screenshots. Try again.', 502);
+    }
+  })();
+  // Keeps the function alive until the result is saved, even if the phone disconnects.
   try {
-    // One call per image, in parallel: one call for all 5 images makes the
-    // model mix rows across images, and the client loses track of them.
-    const perImage = await Promise.all(images.map((img) => readImage(key, img)));
-    return NextResponse.json({ images: perImage });
-  } catch (err) {
-    console.error('[momo-import] model call failed:', (err as Error).message);
-    if (isQuotaStatus((err as Error).message)) return fail(QUOTA_MESSAGE, 402);
-    return fail('Could not read the screenshots. Try again.', 502);
+    after(() => work.then(() => undefined));
+  } catch {
+    // Outside a request scope (tests).
   }
+  return work;
 }

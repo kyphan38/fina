@@ -195,3 +195,34 @@ export async function saveDraft(uid: string, buckets: Map<string, Bucket>): Prom
     return written;
   });
 }
+
+/** Firestore: users/{uid}/meta/importReading, written by /api/momo-import. */
+export interface ImportReadingDoc {
+  status: 'pending' | 'done' | 'error';
+  runId: string;
+  expiresAt?: number;
+  /** Rows per image, keyed "0".."4" (Firestore has no nested arrays). */
+  images?: Record<string, unknown[]>;
+  count?: number;
+  updatedAt: number;
+}
+
+const readingRef = (uid: string) => doc(db, 'users', uid, 'meta', 'importReading');
+
+export function watchImportReading(uid: string, cb: (r: ImportReadingDoc | null) => void): () => void {
+  return onSnapshot(
+    readingRef(uid),
+    (snap) => cb(snap.exists() ? (snap.data() as ImportReadingDoc) : null),
+    () => cb(null),
+  );
+}
+
+/** Rows per image, in image order. */
+export function readingImages(r: ImportReadingDoc): unknown[][] {
+  return Array.from({ length: r.count ?? 0 }, (_, i) => r.images?.[String(i)] ?? []);
+}
+
+/** The read result was added to the table (or dropped): it must not be added twice. */
+export function clearImportReading(uid: string): Promise<void> {
+  return deleteDoc(readingRef(uid)).catch(() => {});
+}

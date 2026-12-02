@@ -10,6 +10,7 @@ import { formatTyped, formatVnd, fromVnd, pressKey, toVnd } from '@/lib/money';
 import { bucketAccent } from '@/lib/bucket-color';
 import type { Bucket } from '@/types/fina';
 import SheetShell from '@/components/SheetShell';
+import { useLocalDraft } from '@/hooks/useLocalDraft';
 
 /**
  * Generator - an INDEPENDENT tool. It never syncs back into the running
@@ -34,13 +35,16 @@ export default function GeneratorSheet({
 }) {
   // Starts empty, nothing prefilled. The amount to split is the leftover plus
   // what just came in - only the user knows it; the app no longer tracks cash flow.
-  const [buf, setBuf] = useState('');
+  // Amount and edits are kept per cycle until applied, so a reload or a
+  // closed sheet does not lose them.
+  const draftKey = `fina.generatorDraft.${uid}.${cycleId}`;
+  const [buf, setBuf] = useLocalDraft<string>(`${draftKey}.buf`, '');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Manual edits live only for this opening. Next month the Generator starts
+  // Manual edits live only for this cycle. Next month the Generator starts
   // from the standard again - that is what "short-term adjustment" means.
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useLocalDraft<Record<string, string>>(`${draftKey}.edits`, {});
 
   const divide = toVnd(buf) ?? 0;
   const overrides: Record<string, number> = {};
@@ -66,6 +70,8 @@ export default function GeneratorSheet({
       for (const a of [...r.funds, ...r.goals]) fundAllocations[a.bucket.id] = a.amountVnd;
 
       await applyCyclePlan(uid, cycleId, { divideVnd: divide, limits, fundAllocations });
+      setBuf('');
+      setEdits({});
       onClose();
     } catch (err) {
       setError(`Could not apply (${(err as { code?: string })?.code ?? 'unknown'}).`);

@@ -3,13 +3,15 @@
 import { useEffect, useState } from 'react';
 
 import { saveNotes, watchNotes } from '@/lib/notes';
+import { useLocalDraft } from '@/hooks/useLocalDraft';
 import { WORD } from '@/components/SectionTitle';
 
 /** Free-text note on Summary. Closed by default so it never pushes the numbers down. */
 export default function NotesBlock({ uid }: { uid: string }) {
   const [saved, setSaved] = useState('');
-  const [draft, setDraft] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  // Unsaved text survives a reload on this device.
+  const [draft, setDraft] = useLocalDraft<string | null>(`fina.notesDraft.${uid}`, null);
+  const [open, setOpen] = useState(() => draft !== null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => watchNotes(uid, setSaved), [uid]);

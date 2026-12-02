@@ -11,7 +11,10 @@ import {
   discardDraft,
   patchDraftRow,
   saveDraft,
+  clearImportReading,
+  readingImages,
   watchImportDraft,
+  watchImportReading,
   type DraftRow,
   type ImportDraftDoc,
 } from '@/lib/import-draft';
@@ -28,6 +31,23 @@ import { shrink } from '@/lib/shrink-image';
 import { listTransactionsBetween } from '@/lib/transactions';
 
 export const MAX_IMAGES = 5;
+
+const overflowKey = (uid: string) => `fina.importOverflows.${uid}`;
+function readOverflows(uid: string): BatchOverflow[] {
+  try {
+    return typeof window === 'undefined' ? [] : (JSON.parse(localStorage.getItem(overflowKey(uid)) ?? '[]') as BatchOverflow[]);
+  } catch {
+    return [];
+  }
+}
+function writeOverflows(uid: string, list: BatchOverflow[]): void {
+  try {
+    if (list.length) localStorage.setItem(overflowKey(uid), JSON.stringify(list));
+    else localStorage.removeItem(overflowKey(uid));
+  } catch {
+    // Private mode: memory only.
+  }
+}
 /** A hand-entered transaction may be a few hours off the MoMo time. */
 const LOOKUP_MARGIN_MS = 3 * 60 * 60_000;
 
@@ -47,7 +67,19 @@ export function useImportDraft() {
   // ask where the money came from, like a single entry does.
   const live = useLogData();
   const buckets = live.buckets;
-  const [overflows, setOverflows] = useState<BatchOverflow[]>([]);
+  // Overages still to cover after a save are kept on this device, so a reload still asks.
+  const [overflows, setOverflowsState] = useState<BatchOverflow[]>([]);
+  const [overflowUid, setOverflowUid] = useState<string | null>(null);
+  if (uid !== overflowUid) {
+    setOverflowUid(uid);
+    setOverflowsState(uid ? readOverflows(uid) : []);
+  }
+  const setOverflows = (next: BatchOverflow[] | ((prev: BatchOverflow[]) => BatchOverflow[])) =>
+    setOverflowsState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      if (uid) writeOverflows(uid, value);
+      return value;
+    });
   // undefined = first load, null = no unfinished table.
   const [draft, setDraft] = useState<ImportDraftDoc | null | undefined>(undefined);
   const [reading, setReading] = useState(false);
@@ -105,6 +137,7 @@ export function useImportDraft() {
     setError(null);
     setNotice(null);
     setSavedCount(null);
+    readingHere.current = true;
     setReading(true);
     try {
       const images = await Promise.all(files.map(shrink));
@@ -115,37 +148,68 @@ export function useImportDraft() {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body?.error ?? 'Could not read the screenshots.');
-
-      const merged = mergeScreenshots(body.images as RawRow[][], new Date());
-      const fresh = merged.rows.map((r) => ({ ...r, bucketId: fallbackBucket }));
-
-      let kept = fresh;
-      let imported: ImportRow[] = [];
-      if (fresh.length > 0) {
-        const times = fresh.map((r) => r.occurredAt);
-        const existing = await listTransactionsBetween(
-          uid,
-          Math.min(...times) - LOOKUP_MARGIN_MS,
-          Math.max(...times) + LOOKUP_MARGIN_MS,
-        );
-        ({ kept, imported } = checkAgainstExisting(fresh, existing));
-      }
-
-      const incoming: DraftRow[] = [
-        ...kept.map((r) => ({ ...r, removed: null })),
-        ...imported.map((r) => ({ ...r, removed: 'imported' as const })),
-      ];
-      await addToDraft(uid, incoming, {
-        overlap: merged.overlapCount,
-        unreadable: merged.unreadable,
-      });
+      await addImages(body.images as RawRow[][]);
+      void clearImportReading(uid);
     } catch (err) {
       setError((err as Error).message || 'Could not read the screenshots.');
     } finally {
+      readingHere.current = false;
       setReading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
   };
+
+  /** Rows read from screenshots go into the table, minus overlaps and rows already saved. */
+  const addImages = async (perImage: RawRow[][]) => {
+    if (!uid) return;
+    const merged = mergeScreenshots(perImage, new Date());
+    const fresh = merged.rows.map((r) => ({ ...r, bucketId: fallbackBucket }));
+
+    let kept = fresh;
+    let imported: ImportRow[] = [];
+    if (fresh.length > 0) {
+      const times = fresh.map((r) => r.occurredAt);
+      const existing = await listTransactionsBetween(
+        uid,
+        Math.min(...times) - LOOKUP_MARGIN_MS,
+        Math.max(...times) + LOOKUP_MARGIN_MS,
+      );
+      ({ kept, imported } = checkAgainstExisting(fresh, existing));
+    }
+
+    const incoming: DraftRow[] = [
+      ...kept.map((r) => ({ ...r, removed: null })),
+      ...imported.map((r) => ({ ...r, removed: 'imported' as const })),
+    ];
+    await addToDraft(uid, incoming, {
+      overlap: merged.overlapCount,
+      unreadable: merged.unreadable,
+    });
+  };
+
+  // Screenshots read while this page was closed (or on another device): the
+  // server kept the rows in meta/importReading. Add them once, then clear it.
+  const readingHere = useRef(false);
+  const [serverReading, setServerReading] = useState(false);
+  const addImagesRef = useRef(addImages);
+  useEffect(() => {
+    addImagesRef.current = addImages;
+  });
+  useEffect(() => {
+    if (!uid) return;
+    let taken: string | null = null;
+    return watchImportReading(uid, (r) => {
+      setServerReading(Boolean(r && r.status === 'pending' && (r.expiresAt ?? 0) > Date.now()));
+      if (!r || readingHere.current || r.runId === taken) return;
+      if (r.status === 'error') return void clearImportReading(uid);
+      if (r.status !== 'done') return;
+      taken = r.runId;
+      void addImagesRef
+        .current(readingImages(r) as RawRow[][])
+        .then(() => clearImportReading(uid))
+        .catch((err) => setError((err as Error).message || 'Could not add the rows.'));
+    });
+  }, [uid]);
 
   // Every action writes straight to Firestore. The listener returns this
   // device's pending write at once, so the screen does not wait for the network.
@@ -215,7 +279,7 @@ export function useImportDraft() {
     overflows,
     setOverflows,
     draft,
-    reading,
+    reading: reading || serverReading,
     saving,
     savedCount,
     setSavedCount,
