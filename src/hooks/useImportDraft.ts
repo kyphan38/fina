@@ -29,6 +29,7 @@ import {
 import { batchOverflows, type BatchOverflow } from '@/lib/overflow';
 import { shrink } from '@/lib/shrink-image';
 import { listTransactionsBetween } from '@/lib/transactions';
+import { userMessage } from '@/shared/errors/networkError';
 
 export const MAX_IMAGES = 5;
 
@@ -151,7 +152,7 @@ export function useImportDraft() {
       await addImages(body.images as RawRow[][]);
       void clearImportReading(uid);
     } catch (err) {
-      setError((err as Error).message || 'Could not read the screenshots.');
+      setError(userMessage(err, 'Could not read the screenshots.'));
     } finally {
       readingHere.current = false;
       setReading(false);
