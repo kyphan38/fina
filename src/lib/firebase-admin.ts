@@ -11,6 +11,12 @@ import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 import { DB_ID } from '@/lib/db-id';
+import {
+  EMULATOR_AUTH_HOST,
+  EMULATOR_FIRESTORE_HOST,
+  EMULATOR_PROJECT_ID,
+  USE_EMULATORS,
+} from '@/lib/emulator';
 
 function readEnv(name: string): string {
   const value = process.env[name];
@@ -24,7 +30,18 @@ function readEnv(name: string): string {
 }
 
 function createAdminApp(): App {
+  // With emulator hosts set, the Admin SDK trusts unsigned tokens. Only the
+  // local emulator mode may set them.
+  if (!USE_EMULATORS && (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST)) {
+    throw new Error('[firebase-admin] Emulator host env is set outside emulator mode.');
+  }
   if (getApps().length > 0) return getApp();
+
+  if (USE_EMULATORS) {
+    process.env.FIREBASE_AUTH_EMULATOR_HOST = EMULATOR_AUTH_HOST;
+    process.env.FIRESTORE_EMULATOR_HOST = EMULATOR_FIRESTORE_HOST;
+    return initializeApp({ projectId: EMULATOR_PROJECT_ID });
+  }
 
   const projectId = readEnv('FIREBASE_ADMIN_PROJECT_ID');
   const clientEmail = readEnv('FIREBASE_ADMIN_CLIENT_EMAIL');

@@ -10,6 +10,9 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:emu": "NEXT_PUBLIC_USE_EMULATORS=1 next dev",
+    "emu": "node scripts/emu-rules.mjs && firebase --config firebase.emu.json emulators:start --only auth,firestore --project demo-fina --import=.emulator-data --export-on-exit=.emulator-data",
+    "seed": "TZ=Asia/Ho_Chi_Minh node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs scripts/seed-emu.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

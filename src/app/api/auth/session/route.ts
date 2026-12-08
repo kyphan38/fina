@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth } from '@/lib/firebase-admin';
-import { COOKIE_NAME, getSessionUser } from '@/lib/server-auth';
+import { COOKIE_NAME, allowedUserEmail, getSessionUser } from '@/lib/server-auth';
 
 // The session cookie lives 14 days. NEVER store the ID token itself (expires in 1 hour).
 const MAX_AGE_SECONDS = Number(process.env.AUTH_COOKIE_MAX_AGE_SECONDS ?? 1209600);
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   }
 
   // The main guard of a one-user app.
-  const allowed = process.env.ALLOWED_USER_EMAIL;
+  const allowed = allowedUserEmail();
   if (!allowed) {
     return fail('Server is misconfigured: ALLOWED_USER_EMAIL is not set.', 500);
   }

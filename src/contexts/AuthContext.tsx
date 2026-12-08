@@ -17,12 +17,14 @@ import {
   browserPopupRedirectResolver,
   getRedirectResult,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase-client';
+import { EMULATOR_EMAIL, USE_EMULATORS } from '@/lib/emulator';
 import { isStandalone } from '@/lib/standalone';
 
 const HOME = '/log';
@@ -186,6 +188,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async () => {
     setError(null);
     setSigningIn(true);
+
+    // Emulator: sign in at once with a fake Google token (the emulator accepts
+    // unsigned JSON). No popup, no real account.
+    if (USE_EMULATORS) {
+      try {
+        const token = JSON.stringify({ sub: 'dev-fina', email: EMULATOR_EMAIL, email_verified: true });
+        const result = await signInWithCredential(auth, GoogleAuthProvider.credential(token));
+        if (await exchangeToken(result.user)) router.push(HOME);
+      } catch {
+        setError(GENERIC);
+      } finally {
+        setSigningIn(false);
+      }
+      return;
+    }
 
     // iOS Home Screen app: the popup opens a separate page that cannot report
     // back after sign-in, so the button stays on "Signing in…". Go straight to

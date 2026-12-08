@@ -53,3 +53,9 @@ next-env.d.ts
 
 # local QR samples for testing
 /qr_images/
+
+# emulator (npm run emu)
+/.emulator/
+/.emulator-data/
+firebase-debug.log*
+firestore-debug.log*
