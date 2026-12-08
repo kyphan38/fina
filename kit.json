@@ -4,6 +4,13 @@
     "ai",
     "pwa",
     "errors",
-    "contracts"
+    "contracts",
+    "theme",
+    {
+      "name": "data",
+      "files": [
+        "useLocalDraft.ts"
+      ]
+    }
   ]
 }
