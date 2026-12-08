@@ -105,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (res.status === 403) {
       syncedUid.current = null;
       setSessionReady(false);
+      writeUidHint(null);
       await firebaseSignOut(auth);
       setError(NOT_AUTHORIZED);
       return false;
@@ -123,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     syncedUid.current = current.uid;
+    writeUidHint(current.uid);
     setSessionReady(true);
     setError(null);
     return true;
@@ -148,7 +150,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Source of truth for the client-side user.
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (next) => {
-      writeUidHint(next?.uid ?? null);
+      // Remember the uid only once the server accepts it (allowlist), so a
+      // refused account never opens pages from the cache.
+      if (!next) writeUidHint(null);
       setUser(next);
       setLoading(false);
 
@@ -166,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const body = await res.json();
         if (body?.authenticated === true) {
           syncedUid.current = next.uid;
+          writeUidHint(next.uid);
           setSessionReady(true);
           return;
         }
