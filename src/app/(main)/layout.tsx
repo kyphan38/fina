@@ -10,7 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
  * the service worker cache, with no server call before the first paint.
  *
  * The real protection is firestore.rules (per uid) and requireSessionUser in
- * every API route. Views already handle `user === null` while auth loads.
+ * every API route. Views read `uid` from useAuth: last session's uid while
+ * auth loads, so they render from the Firestore cache at once.
  */
 export default function MainLayout({ children }: LayoutProps<'/'>) {
   const { user, loading } = useAuth();

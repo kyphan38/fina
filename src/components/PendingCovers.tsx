@@ -16,8 +16,7 @@ import type { Cover } from '@/types/fina';
  * visibilitychange never fires.
  */
 export default function PendingCovers() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   const [covers, setCovers] = useState<Cover[]>([]);
   const [busy, setBusy] = useState(false);

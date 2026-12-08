@@ -17,8 +17,7 @@ import { historyRows, PERSON_FILTER } from '@/lib/people';
 import type { Bucket, Transaction } from '@/types/fina';
 
 export function useHistory() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   const { cycle: currentCycle } = useCurrentCycle();
 

@@ -15,8 +15,7 @@ import { useCurrentCycle } from '@/hooks/useCurrentCycle';
 import { useFirstSnapshots } from '@/hooks/useFirstSnapshots';
 
 export function useSummary() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   const [buckets, setBuckets] = useState<Bucket[] | null>(null);
   const [txs, setTxs] = useState<Transaction[]>([]);

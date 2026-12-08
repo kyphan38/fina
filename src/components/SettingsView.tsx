@@ -23,8 +23,7 @@ import { useCurrentCycle } from '@/hooks/useCurrentCycle';
 import type { Bucket } from '@/types/fina';
 
 export default function SettingsView() {
-  const { user, signOut } = useAuth();
-  const uid = user?.uid ?? null;
+  const { user, uid, signOut } = useAuth();
 
   const [buckets, setBuckets] = useState<Bucket[]>([]);
   const [busy, setBusy] = useState(false);
