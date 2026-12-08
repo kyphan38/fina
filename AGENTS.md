@@ -9,6 +9,9 @@ Workspace rules in `../AGENTS.md` also apply (small files, English in code, no e
 ## UI copy: as little as possible
 - In-app guide pages are the exception to minimal UI copy (`src/app/(main)/guide/page.tsx`, Vietnamese by owner choice). Update it with every feature change.
 
+## Local emulator (no real Google sign-in)
+- `npm run emu` (Auth + Firestore emulators, project `demo-fina`, data in `.emulator-data`, needs Java 21: `PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH`), then `npm run dev:emu` and tap Continue with Google: it signs in as `dev@fina.test` with no popup. `npm run seed` adds sample buckets and spending. The switch is `src/lib/emulator.ts`: off in production builds and on Vercel.
+
 ## Map
 - Types & invariants: `src/types/fina.ts` (`Transaction` extends `HubFinaTxDoc` from `src/shared/contracts/hub-today.ts` - `hub` `/api/today` reads `users/{uid}/transactions` `occurredAt` and `source`).
 - Firestore repos & pure math: `src/lib/transactions.ts`, `src/lib/buckets.ts`, `src/lib/cycle.ts`, `src/lib/tx-edit.ts`, `src/lib/people.ts`.

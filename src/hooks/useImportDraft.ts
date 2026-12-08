@@ -61,8 +61,7 @@ const codeOf = (err: unknown) => (err as { code?: string })?.code ?? 'unknown';
  * saving, errors.
  */
 export function useImportDraft() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   // Same live cycle state as Log, so an import that runs a bucket over can
   // ask where the money came from, like a single entry does.

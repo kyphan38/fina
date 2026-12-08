@@ -7,12 +7,14 @@ import { initializeApp, getApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   browserLocalPersistence,
   browserSessionPersistence,
+  connectAuthEmulator,
   getAuth,
   indexedDBLocalPersistence,
   initializeAuth,
   type Auth,
 } from 'firebase/auth';
 import {
+  connectFirestoreEmulator,
   getFirestore,
   initializeFirestore,
   memoryLocalCache,
@@ -22,6 +24,12 @@ import {
 } from 'firebase/firestore';
 
 import { DB_ID } from '@/lib/db-id';
+import {
+  EMULATOR_AUTH_HOST,
+  EMULATOR_FIRESTORE_HOST,
+  EMULATOR_PROJECT_ID,
+  USE_EMULATORS,
+} from '@/lib/emulator';
 
 /**
  * On the real domain, authDomain = the app's own domain (next.config.ts proxies
@@ -41,7 +49,7 @@ function resolveAuthDomain(): string | undefined {
 }
 
 // Next.js only inlines NEXT_PUBLIC_* vars written out in full, not destructured.
-const firebaseConfig = {
+const realConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: resolveAuthDomain(),
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
@@ -49,6 +57,18 @@ const firebaseConfig = {
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
+
+// Emulator mode needs no real project config (see lib/emulator.ts).
+const firebaseConfig = USE_EMULATORS
+  ? {
+      apiKey: 'demo-key',
+      authDomain: `${EMULATOR_PROJECT_ID}.firebaseapp.com`,
+      projectId: EMULATOR_PROJECT_ID,
+      storageBucket: `${EMULATOR_PROJECT_ID}.appspot.com`,
+      messagingSenderId: '0',
+      appId: 'demo-app',
+    }
+  : realConfig;
 
 const missing = Object.entries(firebaseConfig)
   .filter(([, v]) => !v)
@@ -84,6 +104,9 @@ function createAuth(): Auth {
 }
 
 export const auth: Auth = createAuth();
+if (USE_EMULATORS && typeof window !== 'undefined' && !auth.emulatorConfig) {
+  connectAuthEmulator(auth, `http://${EMULATOR_AUTH_HOST}`, { disableWarnings: true });
+}
 
 // Firestore may only be initialized once per app. Keep it on globalThis so
 // hot reload does not throw "Firestore has already been started".
@@ -116,6 +139,10 @@ function createDb(): Firestore {
     }
   }
 
+  if (USE_EMULATORS) {
+    const [host, port] = EMULATOR_FIRESTORE_HOST.split(':');
+    connectFirestoreEmulator(db, host, Number(port));
+  }
   globalCache.__finaDb = db;
   return db;
 }

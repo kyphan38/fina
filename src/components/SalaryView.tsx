@@ -23,8 +23,7 @@ import {
 import type { Salary } from '@/types/fina';
 
 export default function SalaryView() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   // The server always renders LOCKED; the client reads the real session right after hydration.
   const unlocked = useSyncExternalStore(

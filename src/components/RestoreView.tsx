@@ -17,8 +17,7 @@ type Preview = { backup: Backup; missing: Record<string, number> };
  * everything written after the export - that loses data, it does not save it.
  */
 export default function RestoreView() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirm, setConfirm] = useState('');

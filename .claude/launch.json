@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "fina-emu",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:emu", "--", "--port", "3101"],
+      "port": 3101
     }
   ]
 }

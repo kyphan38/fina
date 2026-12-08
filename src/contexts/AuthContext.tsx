@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
@@ -16,12 +17,14 @@ import {
   browserPopupRedirectResolver,
   getRedirectResult,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase-client';
+import { EMULATOR_EMAIL, USE_EMULATORS } from '@/lib/emulator';
 import { isStandalone } from '@/lib/standalone';
 
 const HOME = '/log';
@@ -35,6 +38,11 @@ type AuthState = {
   user: User | null;
   /** true while sign-in state is unknown (first check). */
   loading: boolean;
+  /**
+   * uid to read data with. While auth is still loading it is last session's
+   * uid, so pages render from the Firestore cache without waiting.
+   */
+  uid: string | null;
   /** true right after the user taps sign in. */
   signingIn: boolean;
   /** true once the server has a session cookie for the current user. */
@@ -45,6 +53,29 @@ type AuthState = {
 };
 
 const AuthContext = createContext<AuthState | null>(null);
+
+// Last signed-in uid, cleared on sign out. Read once per render: only the
+// first moments before Firebase Auth answers depend on it.
+const UID_HINT_KEY = 'fina.uid';
+
+function readUidHint(): string {
+  try {
+    return localStorage.getItem(UID_HINT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeUidHint(uid: string | null) {
+  try {
+    if (uid) localStorage.setItem(UID_HINT_KEY, uid);
+    else localStorage.removeItem(UID_HINT_KEY);
+  } catch {
+    // Private mode: no hint, pages wait for auth as before.
+  }
+}
+
+const noSubscribe = () => () => {};
 
 function newProvider() {
   const provider = new GoogleAuthProvider();
@@ -62,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionReady, setSessionReady] = useState(false);
   // Avoid calling POST /api/auth/session several times for the same user.
   const syncedUid = useRef<string | null>(null);
+  const uidHint = useSyncExternalStore(noSubscribe, readUidHint, () => '');
 
   /** Exchange an ID token for a session cookie. Returns true if the server accepts. */
   const exchangeToken = useCallback(async (current: User): Promise<boolean> => {
@@ -75,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (res.status === 403) {
       syncedUid.current = null;
       setSessionReady(false);
+      writeUidHint(null);
       await firebaseSignOut(auth);
       setError(NOT_AUTHORIZED);
       return false;
@@ -93,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     syncedUid.current = current.uid;
+    writeUidHint(current.uid);
     setSessionReady(true);
     setError(null);
     return true;
@@ -118,6 +152,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Source of truth for the client-side user.
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (next) => {
+      // Remember the uid only once the server accepts it (allowlist), so a
+      // refused account never opens pages from the cache.
+      if (!next) writeUidHint(null);
       setUser(next);
       setLoading(false);
 
@@ -135,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const body = await res.json();
         if (body?.authenticated === true) {
           syncedUid.current = next.uid;
+          writeUidHint(next.uid);
           setSessionReady(true);
           return;
         }
@@ -150,6 +188,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async () => {
     setError(null);
     setSigningIn(true);
+
+    // Emulator: sign in at once with a fake Google token (the emulator accepts
+    // unsigned JSON). No popup, no real account.
+    if (USE_EMULATORS) {
+      try {
+        const token = JSON.stringify({ sub: 'dev-fina', email: EMULATOR_EMAIL, email_verified: true });
+        const result = await signInWithCredential(auth, GoogleAuthProvider.credential(token));
+        if (await exchangeToken(result.user)) router.push(HOME);
+      } catch {
+        setError(GENERIC);
+      } finally {
+        setSigningIn(false);
+      }
+      return;
+    }
 
     // iOS Home Screen app: the popup opens a separate page that cannot report
     // back after sign-in, so the button stays on "Signing in…". Go straight to
@@ -201,6 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     syncedUid.current = null;
     setSessionReady(false);
+    writeUidHint(null);
     try {
       await firebaseSignOut(auth);
     } finally {
@@ -214,9 +268,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
+  const uid = user?.uid ?? (loading && uidHint ? uidHint : null);
+
   const value = useMemo<AuthState>(
-    () => ({ user, loading, signingIn, sessionReady, error, signIn, signOut }),
-    [user, loading, signingIn, sessionReady, error, signIn, signOut],
+    () => ({ user, uid, loading, signingIn, sessionReady, error, signIn, signOut }),
+    [user, uid, loading, signingIn, sessionReady, error, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

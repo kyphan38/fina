@@ -18,8 +18,7 @@ import type { Bucket, Cover, Cycle, Transaction } from '@/types/fina';
  * cycle's transactions (one query). Both unsubscribe on unmount.
  */
 export function useLogData() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   const [buckets, setBuckets] = useState<Bucket[] | null>(null);
   const [txs, setTxs] = useState<Transaction[]>([]);

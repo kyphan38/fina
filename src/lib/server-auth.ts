@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cookies } from 'next/headers';
 import { adminAuth } from '@/lib/firebase-admin';
+import { EMULATOR_EMAIL, USE_EMULATORS } from '@/lib/emulator';
 
 export const COOKIE_NAME = process.env.AUTH_COOKIE_NAME ?? 'fina_session';
 
@@ -22,6 +23,11 @@ type SessionOptions = {
   checkRevoked?: boolean;
 };
 
+/** The one account allowed in. Emulator mode: the fake emulator account. */
+export function allowedUserEmail(): string | undefined {
+  return USE_EMULATORS ? EMULATOR_EMAIL : process.env.ALLOWED_USER_EMAIL;
+}
+
 /**
  * Reads the session cookie and returns the user, or null if invalid.
  *
@@ -38,7 +44,7 @@ export async function getSessionUser(
 
     const decoded = await adminAuth.verifySessionCookie(raw, checkRevoked);
 
-    const allowed = process.env.ALLOWED_USER_EMAIL;
+    const allowed = allowedUserEmail();
     const email = decoded.email;
     if (!allowed || !email) return null;
     if (email.toLowerCase() !== allowed.toLowerCase()) return null;

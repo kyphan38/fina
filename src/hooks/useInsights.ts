@@ -26,8 +26,7 @@ export interface CycleRow {
  * because it has no snapshot yet.
  */
 export function useInsights() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const { uid } = useAuth();
 
   const { cycle: currentCycle } = useCurrentCycle();
 
