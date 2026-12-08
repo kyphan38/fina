@@ -295,7 +295,7 @@ Each of these passed locally and failed only in production or on the phone.
 ## Motion
 
 Short, opacity/transform only, following `ws/app/DESIGN.md` "Motion". Plan:
-`PLAN-motion.md`. Classes live in the Motion block of `src/app/globals.css`
+`docs/plans/done/PLAN-motion.md`. Classes live in the Motion block of `src/app/globals.css`
 (`fade-in`, `fade-out`, `sheet-up`, `sheet-down`, `rise`, `row-out`,
 `breathe`) with `--ease-soft`; the last block there turns every animation and
 transition off under `prefers-reduced-motion`.

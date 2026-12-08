@@ -1,5 +1,5 @@
 // ============================================================
-// fina - Goals: one BIDV fund per big purchase (PLAN-goals.md)
+// fina - Goals: one BIDV fund per big purchase (docs/plans/done/PLAN-goals.md)
 //
 // Pure helpers, so tests do not load Firebase. Writes are in
 // lib/goal-store.ts.

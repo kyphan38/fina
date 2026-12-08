@@ -17,7 +17,7 @@ export const REMINDER_QUIET_DAYS = 2;
 export type BucketKind = 'budget' | 'fund';
 
 /**
- * State of a goal (a fund saved up for one big purchase, see PLAN-goals.md).
+ * State of a goal (a fund saved up for one big purchase, see docs/plans/done/PLAN-goals.md).
  *  - saving: saving now, gets money on day 25
  *  - later:  just an idea, gets nothing yet
  *  - done:   bought
@@ -230,7 +230,7 @@ export interface Settings {
   reminderHour: number;
   reminderQuietDays: number;
   timezone: string;
-  /** Monthly budget for all saving goals together (PLAN-goals.md). */
+  /** Monthly budget for all saving goals together (docs/plans/done/PLAN-goals.md). */
   goalsMonthlyVnd: number;
 }
 

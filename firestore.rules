@@ -25,7 +25,7 @@ service cloud.firestore {
       return v is int && v >= 0;
     }
 
-    // Goal: a fund saved up for one big purchase (PLAN-goals.md). Target
+    // Goal: a fund saved up for one big purchase (docs/plans/done/PLAN-goals.md). Target
     // and month may be unknown (null).
     function validGoal(g) {
       return g is map
